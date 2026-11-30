@@ -44,7 +44,9 @@ class Config:
     unscored_residue_default: float = 0.5  # trust assigned to residues the agent did not mention
 
     # ---- tools ----
-    tools: list = field(default_factory=lambda: ["foldseek_support", "esm2_plausibility"])  # tools the agent may use; drop foldseek_support if it is not installed
+    tools: list = field(default_factory=lambda: ["foldseek_support", "foldseek_pair_support", "esm2_plausibility"])  # tools the agent may use; drop the foldseek ones if it is not installed
+    tool_policy: str = "optional"  # "optional": tools may be used; "encouraged": the prompt asks for at least one tool call before answering
+    foldseek_date_filter: bool = True  # drop Foldseek hits released after pdb_release_after (looked up from RCSB)
     foldseek_bin: str = "foldseek"
     foldseek_db: str = ""  # path to a Foldseek PDB database, e.g. made with `foldseek databases PDB pdb tmp`
     foldseek_top_k: int = 5

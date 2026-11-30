@@ -46,13 +46,19 @@ TOOL_PROTOCOL = """\
 You may call tools before answering. To call one, reply with exactly one JSON object:
 {"action": "call_tool", "tool": "<name>", "args": {...}}
 You will get the result in the next message. Call at most one tool per turn. Stop and give the final answer once you have enough evidence.
-Available tools:
+"""
+
+ENCOURAGE = """\
+The tools give evidence that the images or tables you were given do not contain. Before your final answer, use at least one tool
+to check the judgment you are least sure of: a domain pair whose placement is unclear, or a region with low or mixed confidence.
+Then give the final answer.
 """
 
 
-def system_prompt(use_tools: bool, tools=None) -> str:
+def system_prompt(use_tools: bool, tools=None, policy: str = "optional") -> str:
     docs = tool_docs(tools if tools is not None else ["foldseek_support", "esm2_plausibility"])
-    return TASK + ("\n" + TOOL_PROTOCOL + docs if use_tools else "\nNo tools are available. Answer directly.\n")
+    extra = ENCOURAGE if policy == "encouraged" else ""
+    return TASK + ("\n" + TOOL_PROTOCOL + extra + "Available tools:\n" + docs if use_tools else "\nNo tools are available. Answer directly.\n")
 
 
 @dataclass
@@ -157,7 +163,7 @@ def run_one(
 ) -> RunResult:
     res = RunResult(p.acc, mode, condition)
     use_tools = mode == "agent"
-    system = system_prompt(use_tools, cfg.tools)
+    system = system_prompt(use_tools, cfg.tools, cfg.tool_policy)
     messages = [build_user_message(p, condition, cfg, images_cache)]
     _log(res, messages[0])
 
@@ -168,13 +174,19 @@ def run_one(
         whole = [[1, p.length]]
         regions = whole + [[a, b] for d in p.domains for a, b in d.ranges[:1]][:3]
         for name in cfg.tools:
+            if name == "foldseek_pair_support":
+                if not p.pairs:
+                    continue
+                targs = {"pairs": [list(x) for x in p.pairs[:3]]}
+            else:
+                targs = {"regions": regions}
             try:
-                outs[name] = run_tool(name, tool_ctx, {"regions": regions})
-                res.tool_calls.append({"tool": name, "args": {"regions": regions}, "ok": True, "forced": True})
+                outs[name] = run_tool(name, tool_ctx, targs)
+                res.tool_calls.append({"tool": name, "args": targs, "ok": True, "forced": True})
             except Exception as exc:  # noqa: BLE001
                 outs[name] = {"error": str(exc)}
-                res.tool_calls.append({"tool": name, "args": {"regions": regions}, "ok": False, "error": str(exc), "forced": True})
-        extra = Message("user", "Results of tools that were run for you on the whole protein and the first range of each domain:\n" + json.dumps(outs) + "\nNow give the final answer.")
+                res.tool_calls.append({"tool": name, "args": targs, "ok": False, "error": str(exc), "forced": True})
+        extra = Message("user", "Results of tools that were run for you (regions: the whole protein and the first range of each domain; pairs: the listed domain pairs):\n" + json.dumps(outs) + "\nNow give the final answer.")
         messages.append(extra)
         _log(res, extra)
 

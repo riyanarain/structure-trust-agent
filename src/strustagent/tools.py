@@ -26,6 +26,14 @@ foldseek_support: search experimentally solved structures for matches to regions
   returns, per region: top hits with TM-score, query coverage, and sequence identity. A high TM-score over most of a
   region means similar experimental structures exist for that region. It says nothing about how regions sit relative to each other.
 """,
+    "foldseek_pair_support": """\
+foldseek_pair_support: search experimentally solved structures for matches to two domains taken together, to see whether
+  a similar arrangement of the two domains is known.
+  args: {"pairs": [["D1", "D2"], ...]}   (domain ids exactly as listed in the task, at most 3 pairs)
+  returns, per pair: top hits with TM-score (normalized by the length of both domains together), query coverage, and sequence identity.
+  A TM-score above about 0.5 over both domains means a known structure arranges them in a similar way, which supports the placement.
+  A low score is weak evidence, because many pairs have no known homolog.
+""",
     "esm2_plausibility": """\
 esm2_plausibility: score how plausible each region's amino acid sequence is under the ESM-2 protein language model.
   args: {"regions": [[start, end], ...]}   (1-based inclusive, at most 4 regions; use [1, <length>] for the whole protein)
@@ -61,6 +69,7 @@ class ToolContext:
     cfg: Config
     release_dates: dict[str, str] | None = None
     cache: dict | None = None
+    date_lookup: object = None  # callable(list[str]) -> {pdb_id_lower: "YYYY-MM-DD"}; defaults to an RCSB query
 
 
 def parse_foldseek_m8(text: str, exclude: set[str], top_k: int, release_dates=None, cutoff: str | None = None) -> list[dict]:
@@ -88,44 +97,107 @@ def parse_foldseek_m8(text: str, exclude: set[str], top_k: int, release_dates=No
     return hits[:top_k]
 
 
-def _write_region_pdb(model_path: str, start: int, end: int, out: Path) -> None:
+def m8_pdb_ids(text: str) -> set[str]:
+    return {line.split("\t")[1][:4].lower() for line in text.strip().splitlines() if line.count("\t") >= 9}
+
+
+def _rcsb_dates(ids: list[str]) -> dict[str, str]:
+    from .data import _rcsb_entry_info
+
+    info = _rcsb_entry_info([i.upper() for i in ids])
+    return {i.lower(): v["release_date"] for i, v in info.items()}
+
+
+def ensure_release_dates(ctx: ToolContext, ids: set[str]) -> None:
+    """Fill ctx.release_dates for every id. An id RCSB does not know gets a far-future date, so it is dropped."""
+    if ctx.release_dates is None:
+        ctx.release_dates = {}
+    missing = sorted(i for i in ids if i not in ctx.release_dates)
+    if not missing:
+        return
+    found = (ctx.date_lookup or _rcsb_dates)(missing)
+    for i in missing:
+        ctx.release_dates[i] = found.get(i, "9999-12-31")
+
+
+def _write_residue_pdb(model_path: str, residues: set[int], out: Path) -> None:
     from Bio.PDB import PDBIO, PDBParser, Select
 
-    class Region(Select):
+    class Keep(Select):
         def accept_residue(self, residue):  # noqa: N802
-            return start <= residue.id[1] <= end
+            return residue.id[1] in residues
 
     s = PDBParser(QUIET=True).get_structure("m", model_path)
     io = PDBIO()
     io.set_structure(s)
-    io.save(str(out), Region())
+    io.save(str(out), Keep())
 
 
-def foldseek_support(ctx: ToolContext, args: dict) -> dict:
+def _foldseek_query(ctx: ToolContext, residues: set[int]) -> list[dict]:
+    """Run one Foldseek search for the given residues of the predicted model and return filtered top hits."""
     cfg, p = ctx.cfg, ctx.protein
     if not cfg.foldseek_db:
         raise RuntimeError("foldseek_db is not set in the config")
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        q, out = tmp / "q.pdb", tmp / "out.m8"
+        _write_residue_pdb(p.model_path, residues, q)
+        cmd = [
+            cfg.foldseek_bin, "easy-search", str(q), cfg.foldseek_db, str(out), str(tmp / "tmp"),
+            "--alignment-type", "1", "-e", "0.001", "--max-seqs", "200", "-v", "1",
+            "--format-output", "query,target,alntmscore,qtmscore,ttmscore,qcov,tcov,fident,evalue,bits",
+        ]
+        subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=600)
+        text = out.read_text() if out.exists() else ""
+    if cfg.foldseek_date_filter:
+        ensure_release_dates(ctx, m8_pdb_ids(text) - p.exclude_pdb_ids)
+    return parse_foldseek_m8(text, p.exclude_pdb_ids, cfg.foldseek_top_k, ctx.release_dates if cfg.foldseek_date_filter else None, cfg.pdb_release_after)
+
+
+def _cached(ctx: ToolContext, key: tuple, fn):
+    if ctx.cache is not None and key in ctx.cache:
+        return ctx.cache[key]
+    res = fn()
+    if ctx.cache is not None:
+        ctx.cache[key] = res
+    return res
+
+
+def foldseek_support(ctx: ToolContext, args: dict) -> dict:
+    p = ctx.protein
     results = []
     for a, b in parse_regions(args, p.length):
-        key = ("foldseek", p.acc, a, b)
-        if ctx.cache is not None and key in ctx.cache:
-            results.append(ctx.cache[key])
-            continue
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp = Path(tmp)
-            q, out = tmp / "q.pdb", tmp / "out.m8"
-            _write_region_pdb(p.model_path, a, b, q)
-            cmd = [
-                cfg.foldseek_bin, "easy-search", str(q), cfg.foldseek_db, str(out), str(tmp / "tmp"),
-                "--alignment-type", "1", "-e", "0.001", "--max-seqs", "200", "-v", "1",
-                "--format-output", "query,target,alntmscore,qtmscore,ttmscore,qcov,tcov,fident,evalue,bits",
-            ]
-            subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=600)
-            hits = parse_foldseek_m8(out.read_text() if out.exists() else "", p.exclude_pdb_ids, cfg.foldseek_top_k, ctx.release_dates, cfg.pdb_release_after)
-        res = {"region": [a, b], "top_hits": hits, "best_tm_score": hits[0]["tm_score"] if hits else None}
-        if ctx.cache is not None:
-            ctx.cache[key] = res
-        results.append(res)
+        def run(a=a, b=b):
+            hits = _foldseek_query(ctx, set(range(a, b + 1)))
+            return {"region": [a, b], "top_hits": hits, "best_tm_score": hits[0]["tm_score"] if hits else None}
+
+        results.append(_cached(ctx, ("foldseek", p.acc, a, b), run))
+    return {"results": results}
+
+
+def parse_pairs(args: dict, p, limit: int = 3) -> list[tuple[str, str]]:
+    pairs = args.get("pairs")
+    if not isinstance(pairs, list) or not pairs:
+        raise ValueError('args must contain a non-empty "pairs" list such as [["D1", "D2"]]')
+    valid = {frozenset(x): x for x in p.pairs}
+    out = []
+    for item in pairs[:limit]:
+        if not isinstance(item, (list, tuple)) or len(item) != 2 or frozenset(item) not in valid:
+            raise ValueError(f"{item!r} is not one of the listed domain pairs: {[list(x) for x in p.pairs]}")
+        out.append(valid[frozenset(item)])
+    return out
+
+
+def foldseek_pair_support(ctx: ToolContext, args: dict) -> dict:
+    p = ctx.protein
+    results = []
+    for a, b in parse_pairs(args, p):
+        def run(a=a, b=b):
+            residues = {int(r) + 1 for r in list(p.domain(a).residues) + list(p.domain(b).residues)}  # 0-based indices -> residue numbers
+            hits = _foldseek_query(ctx, residues)
+            return {"pair": [a, b], "top_hits": hits, "best_tm_score": hits[0]["tm_score"] if hits else None}
+
+        results.append(_cached(ctx, ("foldseek_pair", p.acc, a, b), run))
     return {"results": results}
 
 
@@ -174,7 +246,7 @@ def esm2_plausibility(ctx: ToolContext, args: dict) -> dict:
     return {"results": results, "whole_protein_mean_logprob": round(float(lp.mean()), 3)}
 
 
-TOOLS = {"foldseek_support": foldseek_support, "esm2_plausibility": esm2_plausibility}
+TOOLS = {"foldseek_support": foldseek_support, "foldseek_pair_support": foldseek_pair_support, "esm2_plausibility": esm2_plausibility}
 
 
 def run_tool(name: str, ctx: ToolContext, args: dict) -> dict:

@@ -99,7 +99,7 @@ def cmd_run(a, cfg):
     client = make_client(a, cfg) if needs_model else None
     ctx_cache: dict = {}
     images_cache: dict = {}
-    release_dates = json.loads(Path(a.release_dates).read_text()) if a.release_dates else None
+    release_dates = json.loads(Path(a.release_dates).read_text()) if a.release_dates else {}  # shared across proteins; filled from RCSB as Foldseek hits arrive
     out.mkdir(parents=True, exist_ok=True)
     cfg.dump(out / "config_used.json")
     for method in methods:
