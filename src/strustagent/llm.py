@@ -83,7 +83,10 @@ class GeminiClient:
         key = api_key or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
         if not key:
             raise RuntimeError("Set GEMINI_API_KEY (or GOOGLE_API_KEY) to use the Gemini client")
-        self.client = genai.Client(api_key=key)
+        if os.environ.get("STRUSTAGENT_VERTEX") == "1":
+            self.client = genai.Client(vertexai=True, api_key=key)  # Vertex AI express-mode key, billed to the Cloud project
+        else:
+            self.client = genai.Client(api_key=key)
         self.model = model
         self.name = f"gemini:{model}"
         self.temperature = temperature
