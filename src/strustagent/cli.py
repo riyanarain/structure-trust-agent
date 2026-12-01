@@ -19,6 +19,8 @@ from .tools import ToolContext
 
 MODEL_METHODS = {"agent:image", "agent:text", "agent:both", "fixed:image", "fixed:text", "fixed:both", "notools:image", "notools:text", "notools:both"}
 COMPARISONS = [
+    ("agent:text", "notools:text"),
+    ("agent:both", "notools:both"),
     ("fixed:image", "notools:image"),
     ("fixed:text", "notools:text"),
     ("fixed:both", "notools:both"),
@@ -149,6 +151,11 @@ def cmd_evaluate(a, cfg):
     for m, r in report["methods"].items():
         pm = r["pairs"]
         print(f"{m:<18}{r['n_proteins']:>5}{r['mean_spearman']:>10.3f}{r['mean_auroc']:>8.3f}{pm['balanced_accuracy']:>14.3f}{pm['accuracy']:>10.3f}{r['tools']['tool_calls_per_protein']:>12.2f}{r['tools']['failed_runs']:>8}")
+    used = {m: r["tools"] for m, r in report["methods"].items() if r["tools"]["calls_by_tool"]}
+    if used:
+        print("\nTool use (share of runs with at least one call; calls by tool; error rate):")
+        for m, t in used.items():
+            print(f"  {m:<16}{t['runs_with_a_tool_call']:>6.0%}  {t['calls_by_tool']}  errors {t['tool_error_rate']:.0%}")
     for x, y in COMPARISONS:
         if x in report["methods"] and y in report["methods"]:
             px, py = report["methods"][x]["per_protein"], report["methods"][y]["per_protein"]

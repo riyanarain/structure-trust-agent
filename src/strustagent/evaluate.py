@@ -84,6 +84,8 @@ def tool_stats(results: list[RunResult]) -> dict:
         "tool_error_rate": float(np.mean([not c.get("ok", False) for c in calls])) if calls else 0.0,
         "model_calls_per_protein": sum(r.n_model_calls for r in results) / n,
         "failed_runs": int(sum(r.error is not None for r in results)),
+        "runs_with_a_tool_call": float(np.mean([len(r.tool_calls) > 0 for r in results])) if results else 0.0,
+        "calls_by_tool": {k: sum(c.get("tool") == k for c in calls) for k in sorted({c.get("tool") for c in calls})},
     }
 
 
