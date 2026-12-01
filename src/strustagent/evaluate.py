@@ -100,6 +100,31 @@ def paired_bootstrap(a: np.ndarray, b: np.ndarray, n_boot: int = 10000, seed: in
     return {"n": int(len(d)), "mean_diff": float(d.mean()), "ci_low": float(np.percentile(means, 2.5)), "ci_high": float(np.percentile(means, 97.5))}
 
 
+def pooled_pair_bootstrap(rows_a: dict, rows_b: dict, metric: str = "balanced_accuracy", n_boot: int = 5000, seed: int = 0) -> dict:
+    """Difference (a - b) in a pooled pair metric, resampling whole proteins with replacement, the same proteins for both methods.
+
+    rows_a and rows_b map protein accession to that protein's pair_outcomes rows. Resampling proteins (not pairs)
+    respects that pairs from one protein are not independent.
+    """
+    accs = sorted(set(rows_a) & set(rows_b))
+    accs = [k for k in accs if rows_a[k] and rows_b[k]]
+    if len(accs) < 2:
+        return {"n": len(accs), "mean_diff": float("nan"), "ci_low": float("nan"), "ci_high": float("nan")}
+
+    def pooled(rows_by, picks):
+        return pair_metrics([r for k in picks for r in rows_by[k]])[metric]
+
+    point = pooled(rows_a, accs) - pooled(rows_b, accs)
+    rng = np.random.default_rng(seed)
+    diffs = []
+    for _ in range(n_boot):
+        picks = [accs[i] for i in rng.integers(0, len(accs), len(accs))]
+        d = pooled(rows_a, picks) - pooled(rows_b, picks)
+        if not np.isnan(d):
+            diffs.append(d)
+    return {"n": len(accs), "mean_diff": float(point), "ci_low": float(np.percentile(diffs, 2.5)), "ci_high": float(np.percentile(diffs, 97.5))}
+
+
 def wilcoxon(a: np.ndarray, b: np.ndarray) -> dict:
     a, b = np.asarray(a, float), np.asarray(b, float)
     ok = ~np.isnan(a) & ~np.isnan(b)
@@ -113,11 +138,13 @@ def evaluate_method(proteins: dict, results: dict[str, RunResult], cfg: Config) 
     """proteins: acc -> Protein; results: acc -> RunResult for one method."""
     per_protein = {}
     rows = []
+    rows_by_protein = {}
     for acc, res in results.items():
         p = proteins[acc]
         m = residue_metrics(p, res, cfg)
         pr = pair_outcomes(p, res)
         rows += pr
+        rows_by_protein[acc] = pr
         m["pair_accuracy"] = float(np.mean([(r["pred_wrong"] == r["truth_wrong"]) for r in pr])) if pr else np.nan
         per_protein[acc] = m
     spearman = np.array([m["spearman"] for m in per_protein.values()])
@@ -129,4 +156,5 @@ def evaluate_method(proteins: dict, results: dict[str, RunResult], cfg: Config) 
         "pairs": pair_metrics(rows),
         "tools": tool_stats(list(results.values())),
         "per_protein": per_protein,
+        "pair_rows": rows_by_protein,
     }

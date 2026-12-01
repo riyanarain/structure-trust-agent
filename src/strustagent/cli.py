@@ -12,7 +12,7 @@ import numpy as np
 from .agent import RunResult, run_one
 from .baselines import BASELINES
 from .config import Config
-from .evaluate import evaluate_method, paired_bootstrap, wilcoxon
+from .evaluate import evaluate_method, paired_bootstrap, pooled_pair_bootstrap, wilcoxon
 from .llm import CachedClient, GeminiClient, OpenAICompatClient
 from .protein import load_protein
 from .tools import ToolContext
@@ -157,13 +157,15 @@ def cmd_evaluate(a, cfg):
                 va = np.array([px[k][metric] for k in accs])
                 vb = np.array([py[k][metric] for k in accs])
                 entry[metric] = {"bootstrap": paired_bootstrap(va, vb), "wilcoxon": wilcoxon(va, vb)}
+            entry["pair_balanced_accuracy"] = {"bootstrap": pooled_pair_bootstrap(report["methods"][x]["pair_rows"], report["methods"][y]["pair_rows"])}
             report["comparisons"][f"{x} vs {y}"] = entry
     if report["comparisons"]:
         print("\nPaired comparisons (mean difference, 95% bootstrap interval, Wilcoxon p):")
         for name, e in report["comparisons"].items():
             for metric, v in e.items():
                 b = v["bootstrap"]
-                print(f"  {name:<34}{metric:<15}{b['mean_diff']:+.3f} [{b['ci_low']:+.3f}, {b['ci_high']:+.3f}]  n={b['n']}  p={v['wilcoxon']['p']:.3g}")
+                p_text = f"  p={v['wilcoxon']['p']:.3g}" if "wilcoxon" in v else ""
+                print(f"  {name:<34}{metric:<24}{b['mean_diff']:+.3f} [{b['ci_low']:+.3f}, {b['ci_high']:+.3f}]  n={b['n']}{p_text}")
     (runs / "report.json").write_text(json.dumps(report, indent=1, default=float))
 
 

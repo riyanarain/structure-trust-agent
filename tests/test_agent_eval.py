@@ -145,3 +145,17 @@ def test_disabled_tool_is_hidden_from_prompt_and_rejected():
     except KeyError:
         return
     raise AssertionError("disabled tool was run")
+
+
+def test_pooled_pair_bootstrap_detects_a_real_gap():
+    from strustagent.evaluate import pooled_pair_bootstrap
+
+    def rows(pred_correct):
+        return [{"pair": "D1-D2", "truth_wrong": t, "err": 0.0, "pred_wrong": (t if pred_correct else (not t))} for t in (True, False)]
+
+    good = {f"P{i}": rows(True) for i in range(12)}
+    bad = {f"P{i}": rows(False) for i in range(12)}
+    r = pooled_pair_bootstrap(good, bad, n_boot=500)
+    assert r["n"] == 12 and r["mean_diff"] == 1.0 and r["ci_low"] > 0.9
+    same = pooled_pair_bootstrap(good, good, n_boot=200)
+    assert same["mean_diff"] == 0.0 and same["ci_low"] == 0.0 == same["ci_high"]
