@@ -143,7 +143,10 @@ def build_user_message(p, condition: str, cfg: Config, images_cache: dict | None
         )
     if condition in ("text", "both"):
         parts.append(text_evidence(p, cfg))
-    if condition not in ("image", "text", "both"):
+    if condition == "seq":
+        # Sequence only: no structural evidence at all. With the ESM tool this is the "language model plus ESM" baseline.
+        parts.append("Amino acid sequence:\n" + p.seq)
+    if condition not in ("image", "text", "both", "seq"):
         raise ValueError(f"unknown condition {condition!r}")
     return Message("user", "\n\n".join(parts), images)
 

@@ -17,8 +17,12 @@ from .llm import CachedClient, GeminiClient, OpenAICompatClient
 from .protein import load_protein
 from .tools import ToolContext
 
-MODEL_METHODS = {"agent:image", "agent:text", "agent:both", "fixed:image", "fixed:text", "fixed:both", "notools:image", "notools:text", "notools:both"}
+MODEL_METHODS = {f"{m}:{c}" for m in ("agent", "fixed", "notools") for c in ("image", "text", "both", "seq")}
 COMPARISONS = [
+    ("notools:text", "notools:seq"),
+    ("fixed:seq", "notools:seq"),
+    ("fixed:text", "fixed:seq"),
+    ("fixed:seq", "pae_threshold"),
     ("agent:text", "notools:text"),
     ("agent:both", "notools:both"),
     ("fixed:image", "notools:image"),
@@ -177,6 +181,57 @@ def cmd_evaluate(a, cfg):
     (runs / "report.json").write_text(json.dumps(report, indent=1, default=float))
 
 
+def _parse_spec(spec: str):
+    runs, _, method = spec.partition("#")
+    if not method:
+        raise SystemExit(f"Use dir#method, for example runs/fs_38#fixed:text (got {spec!r})")
+    return Path(runs), method
+
+
+def cmd_compare(a, cfg):
+    """Paired comparison of runs that live in different folders. The first spec is the reference."""
+    proteins = load_all(Path(a.data_dir), cfg, require_pairs=False)
+    evals = {}
+    for spec in a.specs:
+        runs, method = _parse_spec(spec)
+        res = {k: v for k, v in load_results(runs, method).items() if k in proteins}
+        evals[spec] = evaluate_method(proteins, res, cfg)
+    ref = a.specs[0]
+    print(f"reference: {ref}")
+    for spec, r in evals.items():
+        pm = r["pairs"]
+        print(f"  {spec:<40} n={r['n_proteins']:<3} Spearman {r['mean_spearman']:.3f}  AUROC {r['mean_auroc']:.3f}  placement bal.acc {pm['balanced_accuracy']:.3f}  tools/prot {r['tools']['tool_calls_per_protein']:.2f}  failed {r['tools']['failed_runs']}")
+    print("\nDifference from the reference (mean difference, 95% bootstrap interval)")
+    rp = evals[ref]["per_protein"]
+    for spec in a.specs[1:]:
+        px = evals[spec]["per_protein"]
+        accs = sorted(set(px) & set(rp))
+        for metric in ("spearman", "pair_accuracy"):
+            b = paired_bootstrap(np.array([px[k][metric] for k in accs]), np.array([rp[k][metric] for k in accs]))
+            print(f"  {spec:<40}{metric:<24}{b['mean_diff']:+.3f} [{b['ci_low']:+.3f}, {b['ci_high']:+.3f}]  n={b['n']}")
+        b = pooled_pair_bootstrap(evals[spec]["pair_rows"], evals[ref]["pair_rows"])
+        print(f"  {spec:<40}{'pair_balanced_accuracy':<24}{b['mean_diff']:+.3f} [{b['ci_low']:+.3f}, {b['ci_high']:+.3f}]  n={b['n']}")
+
+
+def cmd_stratify(a, cfg):
+    from .stratify import stratify
+
+    proteins = load_all(Path(a.data_dir), cfg, require_pairs=False)
+    runs = Path(a.runs)
+    def collect(cond):
+        out = {}
+        for m in a.modes:
+            if (runs / f"{m}_{cond}").is_dir():
+                out[m] = {k: v for k, v in load_results(runs, f"{m}:{cond}").items() if k in proteins}
+        return out
+    ra, rb = collect(a.a), collect(a.b)
+    modes = sorted(set(ra) & set(rb))
+    if not modes:
+        raise SystemExit(f"No mode has both {a.a} and {a.b} in {runs}")
+    print(f"{a.a} minus {a.b}; modes averaged: {', '.join(modes)}; exploratory, many strata, n is small")
+    stratify(proteins, {m: ra[m] for m in modes}, {m: rb[m] for m in modes}, cfg, a.a, a.b)
+
+
 def cmd_demo(a, cfg):
     from .agent import build_user_message
     from .render import render_all
@@ -243,6 +298,19 @@ def main(argv=None):
     s.add_argument("--data-dir", default="data/proteins")
     s.add_argument("--runs", default="runs/pilot")
     s.set_defaults(fn=cmd_evaluate)
+
+    s = sub.add_parser("compare", help="paired comparison of runs in different folders, first spec is the reference (dir#method)")
+    s.add_argument("specs", nargs="+")
+    s.add_argument("--data-dir", default="data/proteins")
+    s.set_defaults(fn=cmd_compare)
+
+    s = sub.add_parser("stratify", help="where does evidence condition A beat B (exploratory)")
+    s.add_argument("--runs", default="runs/pilot")
+    s.add_argument("--a", default="image")
+    s.add_argument("--b", default="text")
+    s.add_argument("--modes", nargs="+", default=["notools", "fixed", "agent"])
+    s.add_argument("--data-dir", default="data/proteins")
+    s.set_defaults(fn=cmd_stratify)
 
     s = sub.add_parser("figure", help="write the structure and PAE images for one fetched protein")
     s.add_argument("acc")

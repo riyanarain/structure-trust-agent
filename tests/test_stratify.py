@@ -1,0 +1,33 @@
+import numpy as np
+
+from strustagent.agent import RunResult, build_user_message
+from strustagent.config import Config
+from strustagent.stratify import stratify
+from strustagent.synthetic import make_synthetic
+
+
+def _fake(p, noise, seed):
+    rng = np.random.default_rng(seed)
+    r = RunResult(p.acc, "notools", "x")
+    r.residue_trust = list(np.clip(np.nan_to_num(p.true_lddt, nan=0.5) + rng.normal(scale=noise, size=p.length), 0, 1))
+    for (a, b), t in p.true_pairs.items():
+        r.pair_judgments[f"{a}-{b}"] = {"reliable": not t["wrong"], "confidence": 0.9}
+    return r
+
+
+def test_seq_condition_has_sequence_and_no_structure_evidence():
+    p = make_synthetic(seed=0)
+    m = build_user_message(p, "seq", Config())
+    assert p.seq in m.text and not m.images
+    assert "pLDDT" not in m.text and "PAE" not in m.text
+
+
+def test_stratify_runs_and_finds_the_better_condition():
+    cfg = Config()
+    proteins = {f"P{i}": make_synthetic(seed=10 + i, misplace_deg=50.0, acc=f"P{i}") for i in range(9)}
+    good = {"notools": {k: _fake(p, 0.05, 1) for k, p in proteins.items()}}
+    bad = {"notools": {k: _fake(p, 0.6, 2) for k, p in proteins.items()}}
+    lines = []
+    rep = stratify(proteins, good, bad, cfg, "good", "bad", print_fn=lines.append)
+    assert rep["all"]["mean_diff"] > 0.2
+    assert any("by mean_plddt" in x for x in lines)
