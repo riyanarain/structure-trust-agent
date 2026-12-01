@@ -172,7 +172,7 @@ def run_one(
             raise ValueError("fixed mode needs a ToolContext")
         outs = {}
         whole = [[1, p.length]]
-        regions = whole + [[a, b] for d in p.domains for a, b in d.ranges[:1]][:3]
+        regions = whole + [[int(d.residues.min()) + 1, int(d.residues.max()) + 1] for d in p.domains][:3]  # whole protein plus the span of each domain
         for name in cfg.tools:
             if name == "foldseek_pair_support":
                 if not p.pairs:
@@ -186,7 +186,7 @@ def run_one(
             except Exception as exc:  # noqa: BLE001
                 outs[name] = {"error": str(exc)}
                 res.tool_calls.append({"tool": name, "args": targs, "ok": False, "error": str(exc), "forced": True})
-        extra = Message("user", "Results of tools that were run for you (regions: the whole protein and the first range of each domain; pairs: the listed domain pairs):\n" + json.dumps(outs) + "\nNow give the final answer.")
+        extra = Message("user", "Results of tools that were run for you (regions: the whole protein and the span of each domain; pairs: the listed domain pairs):\n" + json.dumps(outs) + "\nNow give the final answer.")
         messages.append(extra)
         _log(res, extra)
 

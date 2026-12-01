@@ -23,7 +23,7 @@ TOOL_DOC_TEXT = {
     "foldseek_support": """\
 foldseek_support: search experimentally solved structures for matches to regions of the predicted structure.
   args: {"regions": [[start, end], ...]}   (1-based inclusive residue ranges, at most 4 regions)
-  returns, per region: top hits with TM-score, query coverage, and sequence identity. A high TM-score over most of a
+  returns, per region: top hits (one per PDB entry) with TM-score, query coverage, and sequence identity. A high TM-score over most of a
   region means similar experimental structures exist for that region. It says nothing about how regions sit relative to each other.
 """,
     "foldseek_pair_support": """\
@@ -94,7 +94,13 @@ def parse_foldseek_m8(text: str, exclude: set[str], top_k: int, release_dates=No
             }
         )
     hits.sort(key=lambda h: -h["tm_score"])
-    return hits[:top_k]
+    seen, unique = set(), []
+    for h in hits:  # the database lists every assembly of an entry, so keep only the best hit per PDB entry
+        pid = h["target"][:4].lower()
+        if pid not in seen:
+            seen.add(pid)
+            unique.append(h)
+    return unique[:top_k]
 
 
 def m8_pdb_ids(text: str) -> set[str]:

@@ -91,3 +91,20 @@ def test_prompt_policy_and_tool_listing():
     assert system_prompt(False, tools, "encouraged").count("No tools are available") == 1
     # evidence given in the prompt never names pLDDT or PAE as a tool
     assert "pae" not in " ".join(tools).lower()
+
+
+def test_hits_are_deduplicated_per_pdb_entry():
+    from strustagent.tools import parse_foldseek_m8
+
+    m8 = "".join(f"q\t{t}\t0.9\t{tm}\t0.9\t1.0\t1.0\t0.5\t1e-5\t100\n" for t, tm in [("5wer-assembly1_C", 0.7), ("5wer-assembly2_F", 0.69), ("5opi-assembly1_C", 0.6)])
+    hits = parse_foldseek_m8(m8, set(), 5)
+    assert [h["target"] for h in hits] == ["5wer-assembly1_C", "5opi-assembly1_C"]
+
+
+def test_fixed_mode_queries_whole_protein_and_domain_spans(setup):
+    p, cfg, ctx, _ = setup
+    final = json.dumps({"action": "final", "segments": [{"start": 1, "end": p.length, "trust": 0.5}], "domain_pairs": []})
+    r = run_one(MockClient([final]), p, "fixed", "text", cfg, ctx)
+    regions = [c for c in r.tool_calls if c["tool"] == "foldseek_support"][0]["args"]["regions"]
+    assert regions[0] == [1, p.length]
+    assert regions[1:] == [[int(d.residues.min()) + 1, int(d.residues.max()) + 1] for d in p.domains]
