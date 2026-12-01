@@ -105,10 +105,11 @@ def cmd_run(a, cfg):
     for method in methods:
         mdir = out / method.replace(":", "_")
         mdir.mkdir(exist_ok=True)
-        for acc, p in proteins.items():
+        for i, (acc, p) in enumerate(proteins.items(), start=1):
             f = mdir / f"{acc}.json"
             if f.exists():
                 continue
+            print(f"  {method} {i}/{len(proteins)} {acc}", flush=True)
             if method in BASELINES:
                 res = BASELINES[method](p, cfg)
             else:
