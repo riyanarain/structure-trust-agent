@@ -150,16 +150,38 @@ def fetch_protein(entry: dict, data_dir: str | Path, cfg: Config, log=print) -> 
     return False
 
 
-def fetch_all(manifest: str | Path, data_dir: str | Path, cfg: Config, limit: int | None = None, log=print) -> int:
+def fetch_all(manifest: str | Path, data_dir: str | Path, cfg: Config, limit: int | None = None, retry_failed: bool = False, log=print, max_consecutive_errors: int = 5) -> int:
+    """Fetch proteins until `limit` are ready.
+
+    A protein that fails the coverage or identity checks is recorded in failed.json and skipped on later runs.
+    A protein that fails with an exception (usually the network) is not recorded, so the next run retries it.
+    """
     entries = json.loads(Path(manifest).read_text())
-    ok = 0
+    Path(data_dir).mkdir(parents=True, exist_ok=True)
+    failed_path = Path(data_dir) / "failed.json"
+    failed = json.loads(failed_path.read_text()) if failed_path.exists() else {}
+    ok, errors_in_a_row = 0, 0
     for n, e in enumerate(entries, start=1):
         if ok >= (limit or cfg.max_proteins):
             break
-        log(f"[{n}/{len(entries)}] {e['uniprot']} ({ok} ready)")
+        acc = e["uniprot"]
+        if acc in failed and not retry_failed:
+            continue
+        log(f"[{n}/{len(entries)}] {acc} ({ok} ready)")
         try:
-            ok += int(fetch_protein(e, data_dir, cfg, log))
+            good = fetch_protein(e, data_dir, cfg, log)
         except Exception as exc:  # noqa: BLE001
-            log(f"{e['uniprot']}: failed ({exc})")
+            log(f"{acc}: failed ({exc})")
+            errors_in_a_row += 1
+            if errors_in_a_row >= max_consecutive_errors:
+                log(f"{errors_in_a_row} errors in a row, so the network is probably down. Stopping; rerun the same command to resume.")
+                break
+            continue
+        errors_in_a_row = 0
+        if good:
+            ok += 1
+        else:
+            failed[acc] = "did not pass the coverage, identity, or model checks"
+            failed_path.write_text(json.dumps(failed, indent=1))
     log(f"{ok} proteins ready in {data_dir}")
     return ok

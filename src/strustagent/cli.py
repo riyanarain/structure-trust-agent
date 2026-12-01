@@ -64,7 +64,7 @@ def cmd_select(a, cfg):
 def cmd_fetch(a, cfg):
     from .data import fetch_all
 
-    fetch_all(a.manifest, a.data_dir, cfg, a.limit)
+    fetch_all(a.manifest, a.data_dir, cfg, a.limit, retry_failed=a.retry_failed)
 
 
 def cmd_inspect(a, cfg):
@@ -208,6 +208,7 @@ def main(argv=None):
     s.add_argument("--manifest", default="data/manifest.json")
     s.add_argument("--data-dir", default="data/proteins")
     s.add_argument("--limit", type=int, default=None)
+    s.add_argument("--retry-failed", action="store_true", help="also retry proteins that earlier failed the coverage or identity checks")
     s.set_defaults(fn=cmd_fetch)
 
     s = sub.add_parser("inspect")
