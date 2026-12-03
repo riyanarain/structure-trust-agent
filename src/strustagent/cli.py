@@ -19,6 +19,9 @@ from .tools import ToolContext
 
 MODEL_METHODS = {f"{m}:{c}" for m in ("agent", "fixed", "notools") for c in ("image", "text", "both", "seq", "imgprof", "imgpae")}
 COMPARISONS = [
+    ("notools:both", "pae_threshold"),
+    ("fixed:both", "pae_threshold"),
+    ("agent:both", "pae_threshold"),
     ("notools:text", "notools:seq"),
     ("fixed:seq", "notools:seq"),
     ("fixed:text", "fixed:seq"),
