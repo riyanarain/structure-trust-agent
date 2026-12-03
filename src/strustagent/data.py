@@ -41,12 +41,12 @@ def _get(url, **kw):
     return r
 
 
-def select_candidates(cfg: Config, out_path: str | Path, page_size: int = 500, log=print) -> list[dict]:
+def select_candidates(cfg: Config, out_path: str | Path, page_size: int = 500, log=print, seed: int | None = None, max_rows: int | None = None) -> list[dict]:
     """Reviewed human proteins with a disease annotation and PDB structures, then keep those with a post-cutoff experimental entry."""
     query = f"(reviewed:true) AND (organism_id:9606) AND (cc_disease:*) AND (structure_3d:true) AND (length:[{cfg.min_len} TO {cfg.max_len}])"
     params = {"query": query, "fields": "accession,gene_primary,length,xref_pdb", "format": "tsv", "size": page_size}
     rows, url = [], UNIPROT
-    while url and len(rows) < 6 * cfg.max_proteins:
+    while url and len(rows) < (max_rows or 6 * cfg.max_proteins):
         r = _get(url, params=params if url == UNIPROT else None)
         reader = csv.DictReader(io.StringIO(r.text), delimiter="\t")
         rows += list(reader)
@@ -76,6 +76,10 @@ def select_candidates(cfg: Config, out_path: str | Path, page_size: int = 500, l
             eligible.sort(key=lambda x: x["resolution"])
             o["eligible"] = eligible[:5]
             selected.append(o)
+    if seed is not None:
+        import random
+
+        random.Random(seed).shuffle(selected)  # random order, so a fetch with a limit is a random sample and not the start of the UniProt list
     selected = selected[: cfg.max_proteins * 2]  # headroom for proteins that fail the later coverage checks
     Path(out_path).parent.mkdir(parents=True, exist_ok=True)
     Path(out_path).write_text(json.dumps(selected, indent=1))

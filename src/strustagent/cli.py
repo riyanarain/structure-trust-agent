@@ -67,7 +67,7 @@ def load_all(data_dir: Path, cfg: Config, limit: int | None = None, require_pair
 def cmd_select(a, cfg):
     from .data import select_candidates
 
-    select_candidates(cfg, a.out)
+    select_candidates(cfg, a.out, seed=a.seed, max_rows=a.max_rows)
 
 
 def cmd_fetch(a, cfg):
@@ -293,6 +293,8 @@ def main(argv=None):
 
     s = sub.add_parser("select")
     s.add_argument("--out", default="data/manifest.json")
+    s.add_argument("--seed", type=int, default=None, help="shuffle the eligible proteins with this seed so that fetching the first N gives a random sample")
+    s.add_argument("--max-rows", type=int, default=None, help="how many UniProt rows to read before filtering (default 6 x max_proteins)")
     s.set_defaults(fn=cmd_select)
 
     s = sub.add_parser("fetch")
