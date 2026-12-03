@@ -236,7 +236,7 @@ def cmd_stratify(a, cfg):
 
 
 def cmd_calibration(a, cfg):
-    from .calibration import calibration
+    from .calibration import calibration, recalibrated
 
     proteins = load_all(Path(a.data_dir), cfg, require_pairs=False)
     runs = Path(a.runs)
@@ -249,6 +249,7 @@ def cmd_calibration(a, cfg):
         raise SystemExit(f"Reference condition {a.ref!r} has no runs in {runs}")
     print(f"modes pooled per condition: { {c: sorted(m) for c, m in conds.items()} }")
     calibration(proteins, conds, a.ref)
+    recalibrated(proteins, conds, a.ref)
 
 
 def cmd_demo(a, cfg):

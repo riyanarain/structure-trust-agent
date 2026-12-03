@@ -71,3 +71,63 @@ def calibration(proteins, runs: dict, ref: str, n_boot: int = 3000, seed: int = 
         print_fn(f"  {c:<10} says reliable {point[c][0] - point[ref][0]:+.0%} [{ds[0]:+.0%}, {ds[1]:+.0%}]   AUROC {point[c][1] - point[ref][1]:+.3f} [{da[0]:+.3f}, {da[1]:+.3f}]")
         out[f"{c} minus {ref}"] = {"says_reliable": point[c][0] - point[ref][0], "auroc": point[c][1] - point[ref][1], "says_reliable_ci": ds, "auroc_ci": da}
     return out
+
+
+def _bal(truth: np.ndarray, pred: np.ndarray) -> float:
+    """Balanced accuracy for calling a pair reliable (truth True = well placed)."""
+    tpr = (pred & truth).sum() / max(truth.sum(), 1)
+    tnr = (~pred & ~truth).sum() / max((~truth).sum(), 1)
+    return float((tpr + tnr) / 2)
+
+
+def _best_threshold(sc: np.ndarray, truth: np.ndarray) -> float:
+    cands = np.unique(np.r_[-1.01, sc, 1.01])
+    return float(max(cands, key=lambda t: _bal(truth, sc > t)))
+
+
+def crossfit(rows_by_acc: dict) -> dict:
+    """Leave one protein out: choose the confidence threshold on the other proteins, apply it to the held-out one.
+
+    Returns acc -> (truth, said_by_agent, said_with_fitted_threshold) arrays.
+    """
+    out = {}
+    for held in rows_by_acc:
+        train = [r for k, v in rows_by_acc.items() if k != held for r in v]
+        t = _best_threshold(np.array([r[2] for r in train]), np.array([r[0] for r in train]))
+        rows = rows_by_acc[held]
+        sc = np.array([r[2] for r in rows])
+        out[held] = (np.array([r[0] for r in rows]), np.array([r[1] for r in rows]), sc > t)
+    return out
+
+
+def recalibrated(proteins, runs: dict, ref: str, n_boot: int = 3000, seed: int = 0, print_fn=print) -> dict:
+    """Balanced accuracy at the agent's own decision versus a threshold fitted on other proteins. If the gap between image and text closes, it was a threshold problem."""
+    data = {c: collect(proteins, m) for c, m in runs.items()}
+    accs = sorted(set.intersection(*[set(d) for d in data.values()]))
+    cf = {c: crossfit({k: d[k] for k in accs if k in d}) for c, d in data.items()}
+    rng = np.random.default_rng(seed)
+    boots = [[accs[i] for i in rng.integers(0, len(accs), len(accs))] for _ in range(n_boot)]
+
+    def pooled(c, picks, which):
+        parts = [cf[c][k] for k in picks if k in cf[c]]
+        truth = np.concatenate([p[0] for p in parts])
+        pred = np.concatenate([p[which] for p in parts])
+        return _bal(truth, pred)
+
+    print_fn(f"\nPlacement balanced accuracy at the agent's own decision, and with a threshold fitted on the other proteins (leave one protein out)")
+    print_fn(f"{'condition':<10}{'own':>8}{'95% interval':>18}{'refit':>9}{'95% interval':>18}")
+    out = {}
+    for c in data:
+        own, fit = pooled(c, accs, 1), pooled(c, accs, 2)
+        lo1, hi1 = _ci([pooled(c, b, 1) for b in boots])
+        lo2, hi2 = _ci([pooled(c, b, 2) for b in boots])
+        print_fn(f"{c:<10}{own:>8.3f}{f'[{lo1:.3f}, {hi1:.3f}]':>18}{fit:>9.3f}{f'[{lo2:.3f}, {hi2:.3f}]':>18}")
+        out[c] = {"own": own, "refit": fit}
+    print_fn(f"\nDifference from {ref}")
+    for c in data:
+        if c == ref:
+            continue
+        d1 = _ci([pooled(c, b, 1) - pooled(ref, b, 1) for b in boots])
+        d2 = _ci([pooled(c, b, 2) - pooled(ref, b, 2) for b in boots])
+        print_fn(f"  {c:<10} own {out[c]['own'] - out[ref]['own']:+.3f} [{d1[0]:+.3f}, {d1[1]:+.3f}]   refit {out[c]['refit'] - out[ref]['refit']:+.3f} [{d2[0]:+.3f}, {d2[1]:+.3f}]")
+    return out

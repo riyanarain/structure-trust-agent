@@ -58,3 +58,17 @@ def test_component_and_contact_conditions():
     counts = {c: len(build_user_message(p, c, cfg).images) for c in ("image", "struct", "matrix", "imgprof", "imgpae", "imgcontact", "both", "text")}
     assert counts == {"image": 2, "struct": 1, "matrix": 1, "imgprof": 3, "imgpae": 3, "imgcontact": 3, "both": 2, "text": 0}
     assert "One image follows" in build_user_message(p, "struct", cfg).text
+
+
+def test_recalibration_closes_a_pure_threshold_gap():
+    from strustagent.calibration import recalibrated
+
+    proteins = {f"P{i}": make_synthetic(seed=50 + i, misplace_deg=50.0, acc=f"P{i}") for i in range(10)}
+    good = {"notools": {k: _fake(p, 0.05, 1) for k, p in proteins.items()}}
+    shifted = {"notools": {k: _fake(p, 0.05, 1) for k, p in proteins.items()}}
+    for res in shifted["notools"].values():
+        for j in res.pair_judgments.values():
+            j["confidence"] = 0.9
+            j["reliable"] = True
+    out = recalibrated(proteins, {"text": good, "image": shifted}, "text", n_boot=100, print_fn=lambda *_: None)
+    assert out["image"]["own"] <= 0.5 + 1e-9
