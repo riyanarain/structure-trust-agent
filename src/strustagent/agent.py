@@ -21,7 +21,7 @@ import numpy as np
 from .config import Config
 from .evidence import domain_header, text_evidence
 from .llm import LLMClient, Message
-from .render import render_all
+from .render import render_all, render_extra
 from .tools import ToolContext, run_tool, tool_docs
 
 TRUST_WORDS = {"high": 0.9, "medium": 0.5, "low": 0.1}
@@ -129,24 +129,29 @@ def parse_final(obj: dict, length: int, pairs: list[tuple[str, str]]) -> tuple[n
 def build_user_message(p, condition: str, cfg: Config, images_cache: dict | None = None) -> Message:
     parts = [domain_header(p)]
     images: list[bytes] = []
-    if condition in ("image", "both"):
-        key = p.acc
+    if condition in ("image", "both", "imgprof", "imgpae"):
+        key = (p.acc, condition)
         if images_cache is not None and key in images_cache:
             images = images_cache[key]
         else:
-            images = render_all(p)
+            images = render_extra(p, "profile" if condition == "imgprof" else "paeview") if condition in ("imgprof", "imgpae") else render_all(p)
             if images_cache is not None:
                 images_cache[key] = images
-        parts.append(
-            "Two images follow. Image 1: the predicted structure, left colored by pLDDT, right colored by domain. "
+        desc = (
+            "Image 1: the predicted structure, left colored by pLDDT, right colored by domain. "
             "Image 2: the predicted aligned error (PAE) matrix, with colored bars marking the domains."
         )
+        if condition == "imgprof":
+            desc += " Image 3: pLDDT along the sequence, with the domains as shaded bands."
+        if condition == "imgpae" and len(images) > 2:
+            desc += " Image 3: for each domain pair, the structure colored by the error expected at each residue when aligned on the first domain of the pair (dark green is low error, light is high)."
+        parts.append(f"{'Two' if len(images) == 2 else 'Three'} images follow. {desc}")
     if condition in ("text", "both"):
         parts.append(text_evidence(p, cfg))
     if condition == "seq":
         # Sequence only: no structural evidence at all. With the ESM tool this is the "language model plus ESM" baseline.
         parts.append("Amino acid sequence:\n" + p.seq)
-    if condition not in ("image", "text", "both", "seq"):
+    if condition not in ("image", "text", "both", "seq", "imgprof", "imgpae"):
         raise ValueError(f"unknown condition {condition!r}")
     return Message("user", "\n\n".join(parts), images)
 

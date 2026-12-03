@@ -31,3 +31,22 @@ def test_stratify_runs_and_finds_the_better_condition():
     rep = stratify(proteins, good, bad, cfg, "good", "bad", print_fn=lines.append)
     assert rep["all"]["mean_diff"] > 0.2
     assert any("by mean_plddt" in x for x in lines)
+
+
+def test_extra_image_conditions_and_calibration():
+    from strustagent.calibration import calibration
+
+    cfg = Config()
+    p = make_synthetic(seed=0, misplace_deg=50.0)
+    for cond in ("imgprof", "imgpae"):
+        m = build_user_message(p, cond, cfg)
+        assert len(m.images) == 3 and "Image 3" in m.text and "Three images follow" in m.text
+    proteins = {f"P{i}": make_synthetic(seed=30 + i, misplace_deg=50.0, acc=f"P{i}") for i in range(8)}
+    good = {"notools": {k: _fake(p, 0.05, 1) for k, p in proteins.items()}}
+    optimistic = {"notools": {k: _fake(p, 0.05, 1) for k, p in proteins.items()}}
+    for res in optimistic["notools"].values():
+        for j in res.pair_judgments.values():
+            j["reliable"] = True  # always says reliable
+    lines = []
+    out = calibration(proteins, {"text": good, "image": optimistic}, "text", n_boot=200, print_fn=lines.append)
+    assert out["image"]["says_reliable"] == 1.0 and out["text"]["says_reliable"] < 1.0

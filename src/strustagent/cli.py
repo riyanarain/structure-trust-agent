@@ -17,7 +17,7 @@ from .llm import CachedClient, GeminiClient, OpenAICompatClient
 from .protein import load_protein
 from .tools import ToolContext
 
-MODEL_METHODS = {f"{m}:{c}" for m in ("agent", "fixed", "notools") for c in ("image", "text", "both", "seq")}
+MODEL_METHODS = {f"{m}:{c}" for m in ("agent", "fixed", "notools") for c in ("image", "text", "both", "seq", "imgprof", "imgpae")}
 COMPARISONS = [
     ("notools:text", "notools:seq"),
     ("fixed:seq", "notools:seq"),
@@ -232,6 +232,22 @@ def cmd_stratify(a, cfg):
     stratify(proteins, {m: ra[m] for m in modes}, {m: rb[m] for m in modes}, cfg, a.a, a.b)
 
 
+def cmd_calibration(a, cfg):
+    from .calibration import calibration
+
+    proteins = load_all(Path(a.data_dir), cfg, require_pairs=False)
+    runs = Path(a.runs)
+    conds = {}
+    for c in a.conds:
+        by_mode = {m: {k: v for k, v in load_results(runs, f"{m}:{c}").items() if k in proteins} for m in a.modes if (runs / f"{m}_{c}").is_dir()}
+        if by_mode:
+            conds[c] = by_mode
+    if a.ref not in conds:
+        raise SystemExit(f"Reference condition {a.ref!r} has no runs in {runs}")
+    print(f"modes pooled per condition: { {c: sorted(m) for c, m in conds.items()} }")
+    calibration(proteins, conds, a.ref)
+
+
 def cmd_demo(a, cfg):
     from .agent import build_user_message
     from .render import render_all
@@ -257,6 +273,12 @@ def cmd_figure(a, cfg):
     imgs = render_all(p)
     (out / "example_structure.png").write_bytes(imgs[0])
     (out / "example_pae.png").write_bytes(imgs[1])
+    from .render import render_extra
+
+    for kind in ("profile", "paeview"):
+        extra = render_extra(p, kind)
+        if len(extra) > 2:
+            (out / f"example_{kind}.png").write_bytes(extra[2])
     print(f"wrote {out}/example_structure.png and example_pae.png for {a.acc}; domains: {[(d.id, d.ranges) for d in p.domains]}; true pairs: {p.true_pairs}")
 
 
@@ -311,6 +333,14 @@ def main(argv=None):
     s.add_argument("--modes", nargs="+", default=["notools", "fixed", "agent"])
     s.add_argument("--data-dir", default="data/proteins")
     s.set_defaults(fn=cmd_stratify)
+
+    s = sub.add_parser("calibration", help="how often each condition calls a pair reliable, and AUROC of its confidence")
+    s.add_argument("--runs", default="runs/pilot")
+    s.add_argument("--conds", nargs="+", default=["image", "text", "both"])
+    s.add_argument("--ref", default="text")
+    s.add_argument("--modes", nargs="+", default=["notools", "fixed", "agent"])
+    s.add_argument("--data-dir", default="data/proteins")
+    s.set_defaults(fn=cmd_calibration)
 
     s = sub.add_parser("figure", help="write the structure and PAE images for one fetched protein")
     s.add_argument("acc")

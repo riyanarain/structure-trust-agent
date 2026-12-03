@@ -100,3 +100,59 @@ def render_structure(coords: np.ndarray, plddt: np.ndarray, domains: list[Domain
 
 def render_all(p) -> list[bytes]:
     return [render_structure(p.coords, p.plddt, p.domains), render_pae(p.pae, p.domains)]
+
+
+def render_extra(p, kind: str) -> list[bytes]:
+    """Standard two images plus one more: kind is "profile" (pLDDT chart) or "paeview" (structure colored by PAE from a domain)."""
+    base = render_all(p)
+    if kind == "profile":
+        return base + [render_profile(p.plddt, p.domains)]
+    if kind == "paeview":
+        extra = render_pae_view(p.coords, p.pae, p.domains, p.pairs)
+        return base + ([extra] if extra else [])
+    raise ValueError(kind)
+
+
+def render_profile(plddt: np.ndarray, domains: list[Domain]) -> bytes:
+    """pLDDT along the sequence with the domains as colored bands: a chart version of the per-block pLDDT table."""
+    n = len(plddt)
+    fig, ax = plt.subplots(figsize=(9.0, 2.8))
+    for k, d in enumerate(domains):
+        color = DOMAIN_COLORS[k % len(DOMAIN_COLORS)]
+        for a, b in d.ranges:
+            ax.axvspan(a - 0.5, b + 0.5, color=color, alpha=0.18, lw=0)
+        a0, b0 = d.ranges[0]
+        ax.text((a0 + b0) / 2, 103, d.id, color=color, ha="center", va="bottom", fontsize=9, clip_on=False)
+    for y in (50, 70, 90):
+        ax.axhline(y, color="#888888", lw=0.7, ls="--")
+    ax.plot(np.arange(1, n + 1), plddt, color="black", lw=1.2)
+    ax.set_xlim(1, n)
+    ax.set_ylim(0, 100)
+    ax.set_xlabel("Residue")
+    ax.set_ylabel("pLDDT")
+    ax.set_title("pLDDT along the sequence (dashed lines at 50, 70, 90; shaded bands are domains)", fontsize=9, pad=18)
+    return _png(fig)
+
+
+def render_pae_view(coords: np.ndarray, pae: np.ndarray, domains: list[Domain], pairs, max_pairs: int = 3) -> bytes | None:
+    """For each domain pair, the structure colored by the error expected at every residue when the model is aligned on the first domain.
+
+    This is how the AlphaFold viewer shows relative placement. Dark green means the position is expected to be accurate
+    once the first domain is aligned; light means it is not.
+    """
+    pairs = list(pairs)[:max_pairs]
+    if not pairs:
+        return None
+    xyz = _orient(coords)
+    cmap = plt.get_cmap("Greens_r")
+    vmax = max(31.75, float(np.nanmax(pae)))
+    fig = plt.figure(figsize=(3.4 * len(pairs), 3.6))
+    fig.subplots_adjust(left=0.0, right=1.0, wspace=-0.05, top=0.84, bottom=0.04)
+    for i, (a, b) in enumerate(pairs):
+        da = next(d for d in domains if d.id == a)
+        err = pae[da.residues, :].mean(0)
+        colors = [cmap(min(max(e / vmax, 0.0), 1.0)) for e in err]
+        ax = fig.add_subplot(1, len(pairs), i + 1, projection="3d")
+        _trace(ax, xyz, colors)
+        ax.set_title(f"Aligned on {a}, pair {a}-{b}\ncolor = expected error (dark green low, light high)", fontsize=8)
+    return _png(fig)
