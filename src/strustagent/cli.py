@@ -17,7 +17,7 @@ from .llm import CachedClient, GeminiClient, OpenAICompatClient
 from .protein import load_protein
 from .tools import ToolContext
 
-MODEL_METHODS = {f"{m}:{c}" for m in ("agent", "fixed", "notools") for c in ("image", "text", "both", "seq", "imgprof", "imgpae")}
+MODEL_METHODS = {f"{m}:{c}" for m in ("agent", "fixed", "notools") for c in ("image", "text", "both", "seq", "struct", "matrix", "imgprof", "imgpae", "imgcontact")}
 COMPARISONS = [
     ("notools:both", "pae_threshold"),
     ("fixed:both", "pae_threshold"),

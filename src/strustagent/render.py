@@ -102,6 +102,26 @@ def render_all(p) -> list[bytes]:
     return [render_structure(p.coords, p.plddt, p.domains), render_pae(p.pae, p.domains)]
 
 
+def render_contacts(coords: np.ndarray, domains: list[Domain], cutoff: float = 8.0) -> bytes:
+    """Residue contact map from the predicted structure (black where two C-alpha atoms are within the cutoff), with the same domain bars as the PAE plot."""
+    n = len(coords)
+    d = np.sqrt(((coords[:, None, :] - coords[None, :, :]) ** 2).sum(-1))
+    contact = (d < cutoff) & ~np.isnan(d)
+    fig, ax = plt.subplots(figsize=(5.2, 4.6))
+    ax.imshow(~contact, cmap="gray", vmin=0, vmax=1, interpolation="nearest")
+    for k, dom in enumerate(domains):
+        color = DOMAIN_COLORS[k % len(DOMAIN_COLORS)]
+        for a, b in dom.ranges:
+            ax.plot([a - 1, b - 1], [-0.025 * n, -0.025 * n], color=color, lw=5, clip_on=False, solid_capstyle="butt")
+            ax.plot([-0.025 * n, -0.025 * n], [a - 1, b - 1], color=color, lw=5, clip_on=False, solid_capstyle="butt")
+        a0, b0 = dom.ranges[0]
+        ax.text((a0 + b0) / 2, -0.06 * n, dom.id, color=color, ha="center", va="bottom", fontsize=9, clip_on=False)
+    ax.set_xlabel("Residue")
+    ax.set_ylabel("Residue")
+    ax.set_title(f"Contact map of the predicted structure (black: C-alpha within {cutoff:.0f} angstroms)", fontsize=9, pad=24)
+    return _png(fig)
+
+
 def render_extra(p, kind: str) -> list[bytes]:
     """Standard two images plus one more: kind is "profile" (pLDDT chart) or "paeview" (structure colored by PAE from a domain)."""
     base = render_all(p)
@@ -110,6 +130,8 @@ def render_extra(p, kind: str) -> list[bytes]:
     if kind == "paeview":
         extra = render_pae_view(p.coords, p.pae, p.domains, p.pairs)
         return base + ([extra] if extra else [])
+    if kind == "contacts":
+        return base + [render_contacts(p.coords, p.domains)]
     raise ValueError(kind)
 
 

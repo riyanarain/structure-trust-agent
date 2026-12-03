@@ -50,3 +50,11 @@ def test_extra_image_conditions_and_calibration():
     lines = []
     out = calibration(proteins, {"text": good, "image": optimistic}, "text", n_boot=200, print_fn=lines.append)
     assert out["image"]["says_reliable"] == 1.0 and out["text"]["says_reliable"] < 1.0
+
+
+def test_component_and_contact_conditions():
+    cfg = Config()
+    p = make_synthetic(seed=0, misplace_deg=50.0)
+    counts = {c: len(build_user_message(p, c, cfg).images) for c in ("image", "struct", "matrix", "imgprof", "imgpae", "imgcontact", "both", "text")}
+    assert counts == {"image": 2, "struct": 1, "matrix": 1, "imgprof": 3, "imgpae": 3, "imgcontact": 3, "both": 2, "text": 0}
+    assert "One image follows" in build_user_message(p, "struct", cfg).text
