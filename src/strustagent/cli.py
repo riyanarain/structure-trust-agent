@@ -252,6 +252,25 @@ def cmd_calibration(a, cfg):
     recalibrated(proteins, conds, a.ref)
 
 
+def cmd_probe(a, cfg):
+    from .probe import TASKS, run_probe
+
+    cfg.model = a.model or cfg.model
+    proteins = load_all(Path(a.data_dir), cfg, a.limit, a.require_pairs)
+    client = make_client(a, cfg)
+    for task in (a.tasks or TASKS):
+        run_probe(client, proteins, task, cfg, Path(a.out))
+    print(f"model calls made: {client.calls}, cache hits: {client.hits}")
+
+
+def cmd_probe_eval(a, cfg):
+    from .probe import TASKS, evaluate_probe
+
+    for task in (a.tasks or TASKS):
+        if (Path(a.out) / task).is_dir():
+            evaluate_probe(Path(a.out), task)
+
+
 def cmd_demo(a, cfg):
     from .agent import build_user_message
     from .render import render_all
@@ -347,6 +366,24 @@ def main(argv=None):
     s.add_argument("--modes", nargs="+", default=["notools", "fixed", "agent"])
     s.add_argument("--data-dir", default="data/proteins")
     s.set_defaults(fn=cmd_calibration)
+
+    s = sub.add_parser("probe", help="perception probe: ask the model to read a number off one kind of image")
+    s.add_argument("--data-dir", default="data/proteins")
+    s.add_argument("--out", default="runs/probe")
+    s.add_argument("--tasks", nargs="+", default=None, choices=["pae_pair", "plddt_frac", "plddt_domain"])
+    s.add_argument("--model", default="")
+    s.add_argument("--provider", choices=["gemini", "openai"], default="gemini")
+    s.add_argument("--base-url", default="http://localhost:8000/v1")
+    s.add_argument("--api-key", default="EMPTY")
+    s.add_argument("--cache-dir", default=".llm_cache")
+    s.add_argument("--limit", type=int, default=None)
+    s.add_argument("--require-pairs", action="store_true")
+    s.set_defaults(fn=cmd_probe)
+
+    s = sub.add_parser("probe-eval", help="how close the probe estimates are to the true values")
+    s.add_argument("--out", default="runs/probe")
+    s.add_argument("--tasks", nargs="+", default=None, choices=["pae_pair", "plddt_frac", "plddt_domain"])
+    s.set_defaults(fn=cmd_probe_eval)
 
     s = sub.add_parser("figure", help="write the structure and PAE images for one fetched protein")
     s.add_argument("acc")
