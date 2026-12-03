@@ -69,7 +69,7 @@ def _retry(fn, max_retries=6):
             return fn()
         except Exception as exc:  # noqa: BLE001
             text = str(exc)
-            transient = any(s in text for s in ("429", "RESOURCE_EXHAUSTED", "503", "UNAVAILABLE", "timed out", "rate"))
+            transient = any(s in text for s in ("429", "RESOURCE_EXHAUSTED", "500", "503", "UNAVAILABLE", "timed out", "rate", "disconnected", "Connection", "reset by peer", "ReadError", "RemoteProtocolError"))
             if not transient or attempt == max_retries - 1:
                 raise
             time.sleep(delay)
