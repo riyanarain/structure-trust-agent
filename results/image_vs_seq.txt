@@ -1,0 +1,12 @@
+reference: runs/big#notools:image
+  runs/big#notools:image                   n=137 Spearman 0.193  AUROC 0.758  placement bal.acc 0.676  tools/prot 0.00  failed 0
+  runs/big#notools:seq                     n=137 Spearman 0.173  AUROC 0.736  placement bal.acc 0.648  tools/prot 0.00  failed 0
+  runs/big#notools:text                    n=137 Spearman 0.328  AUROC 0.826  placement bal.acc 0.764  tools/prot 0.00  failed 0
+
+Difference from the reference (mean difference, 95% bootstrap interval)
+  runs/big#notools:seq                    spearman                -0.020 [-0.052, +0.015]  n=137
+  runs/big#notools:seq                    pair_accuracy           -0.063 [-0.125, -0.002]  n=137
+  runs/big#notools:seq                    pair_balanced_accuracy  -0.028 [-0.116, +0.056]  n=137
+  runs/big#notools:text                   spearman                +0.135 [+0.104, +0.168]  n=137
+  runs/big#notools:text                   pair_accuracy           +0.002 [-0.050, +0.053]  n=137
+  runs/big#notools:text                   pair_balanced_accuracy  +0.088 [+0.030, +0.155]  n=137

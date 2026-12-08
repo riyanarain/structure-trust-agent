@@ -1,0 +1,26 @@
+method                n  Spearman   AUROC  pair bal.acc  pair acc  tools/prot  failed
+notools:both        137     0.257   0.756         0.738     0.738        0.00       0
+notools:image       137     0.140   0.685         0.633     0.688        0.00       0
+notools:text        137     0.276   0.760         0.737     0.733        0.00       0
+pae_threshold       137     0.571   0.929         0.767     0.751        0.00       0
+plddt_threshold     137     0.571   0.929         0.500     0.613        0.00       0
+
+Paired comparisons (mean difference, 95% bootstrap interval, Wilcoxon p):
+  notools:both vs pae_threshold     spearman                -0.312 [-0.342, -0.284]  n=136  p=5.87e-24
+  notools:both vs pae_threshold     pair_accuracy           +0.014 [-0.045, +0.073]  n=137  p=0.563
+  notools:both vs pae_threshold     pair_balanced_accuracy  -0.029 [-0.076, +0.019]  n=137
+  notools:image vs notools:text     spearman                -0.137 [-0.181, -0.095]  n=133  p=5.83e-10
+  notools:image vs notools:text     pair_accuracy           -0.013 [-0.086, +0.057]  n=137  p=0.888
+  notools:image vs notools:text     pair_balanced_accuracy  -0.105 [-0.175, -0.044]  n=137
+  notools:both vs notools:text      spearman                -0.012 [-0.040, +0.013]  n=134  p=0.47
+  notools:both vs notools:text      pair_accuracy           +0.014 [-0.033, +0.062]  n=137  p=0.461
+  notools:both vs notools:text      pair_balanced_accuracy  +0.001 [-0.029, +0.030]  n=137
+  notools:image vs pae_threshold    spearman                -0.430 [-0.471, -0.389]  n=136  p=1.97e-23
+  notools:image vs pae_threshold    pair_accuracy           -0.013 [-0.086, +0.060]  n=137  p=0.924
+  notools:image vs pae_threshold    pair_balanced_accuracy  -0.134 [-0.196, -0.082]  n=137
+  notools:text vs pae_threshold     spearman                -0.298 [-0.325, -0.271]  n=134  p=2.63e-23
+  notools:text vs pae_threshold     pair_accuracy           +0.000 [-0.045, +0.045]  n=137  p=0.969
+  notools:text vs pae_threshold     pair_balanced_accuracy  -0.030 [-0.078, +0.018]  n=137
+  notools:text vs plddt_threshold   spearman                -0.298 [-0.325, -0.271]  n=134  p=2.63e-23
+  notools:text vs plddt_threshold   pair_accuracy           +0.020 [-0.058, +0.097]  n=137  p=0.683
+  notools:text vs plddt_threshold   pair_balanced_accuracy  +0.237 [+0.184, +0.289]  n=137

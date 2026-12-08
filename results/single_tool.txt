@@ -1,0 +1,20 @@
+reference: runs/big#notools:text
+  runs/big#notools:text                    n=137 Spearman 0.328  AUROC 0.826  placement bal.acc 0.764  tools/prot 0.00  failed 0
+  runs/big#fixed:text                      n=137 Spearman 0.331  AUROC 0.816  placement bal.acc 0.749  tools/prot 3.00  failed 1
+  runs/big_only_pair#fixed:text            n=70  Spearman 0.314  AUROC 0.837  placement bal.acc 0.759  tools/prot 1.00  failed 0
+  runs/big_only_region#fixed:text          n=137 Spearman 0.320  AUROC 0.819  placement bal.acc 0.769  tools/prot 1.00  failed 0
+  runs/big_only_esm#fixed:text             n=137 Spearman 0.327  AUROC 0.820  placement bal.acc 0.758  tools/prot 1.00  failed 0
+
+Difference from the reference (mean difference, 95% bootstrap interval)
+  runs/big#fixed:text                     spearman                +0.003 [-0.010, +0.016]  n=136
+  runs/big#fixed:text                     pair_accuracy           +0.008 [-0.037, +0.054]  n=137
+  runs/big#fixed:text                     pair_balanced_accuracy  -0.015 [-0.059, +0.022]  n=137
+  runs/big_only_pair#fixed:text           spearman                -0.015 [-0.040, +0.007]  n=70
+  runs/big_only_pair#fixed:text           pair_accuracy           -0.012 [-0.080, +0.056]  n=70
+  runs/big_only_pair#fixed:text           pair_balanced_accuracy  -0.020 [-0.078, +0.023]  n=70
+  runs/big_only_region#fixed:text         spearman                -0.008 [-0.020, +0.004]  n=137
+  runs/big_only_region#fixed:text         pair_accuracy           +0.031 [-0.001, +0.068]  n=137
+  runs/big_only_region#fixed:text         pair_balanced_accuracy  +0.005 [-0.029, +0.033]  n=137
+  runs/big_only_esm#fixed:text            spearman                -0.001 [-0.013, +0.011]  n=137
+  runs/big_only_esm#fixed:text            pair_accuracy           -0.002 [-0.006, +0.000]  n=137
+  runs/big_only_esm#fixed:text            pair_balanced_accuracy  -0.006 [-0.017, +0.000]  n=137

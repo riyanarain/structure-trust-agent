@@ -1,0 +1,24 @@
+modes pooled per condition: {'image': ['notools'], 'imgprof': ['notools'], 'imgpae': ['notools'], 'text': ['notools']}
+137 proteins; pairs that are truly well placed: 61%
+condition    says reliable      95% interval    AUROC      95% interval
+image                  82%        [75%, 88%]    0.802    [0.738, 0.858]
+imgprof                86%        [80%, 92%]    0.769    [0.697, 0.833]
+imgpae                 85%        [79%, 91%]    0.766    [0.708, 0.823]
+text                   61%        [56%, 66%]    0.779    [0.716, 0.840]
+
+Difference from text (same resampled proteins)
+  image      says reliable +21% [+15%, +27%]   AUROC +0.023 [-0.030, +0.077]
+  imgprof    says reliable +25% [+19%, +32%]   AUROC -0.010 [-0.073, +0.051]
+  imgpae     says reliable +25% [+18%, +31%]   AUROC -0.013 [-0.074, +0.054]
+
+Placement balanced accuracy at the agent's own decision, and with a threshold fitted on the other proteins (leave one protein out)
+condition      own      95% interval    refit      95% interval
+image        0.676    [0.609, 0.734]    0.726    [0.669, 0.777]
+imgprof      0.618    [0.562, 0.676]    0.717    [0.656, 0.778]
+imgpae       0.634    [0.579, 0.693]    0.706    [0.649, 0.760]
+text         0.764    [0.711, 0.814]    0.759    [0.705, 0.808]
+
+Difference from text
+  image      own -0.088 [-0.156, -0.029]   refit -0.033 [-0.076, +0.007]
+  imgprof    own -0.146 [-0.215, -0.075]   refit -0.042 [-0.091, +0.006]
+  imgpae     own -0.130 [-0.200, -0.057]   refit -0.053 [-0.103, -0.001]

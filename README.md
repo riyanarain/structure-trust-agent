@@ -88,9 +88,11 @@ strustagent compare "runs/a#fixed:text" "runs/b#fixed:text"   # paired compariso
 strustagent stratify --runs runs/main --a image --b text      # where does condition A beat B, by protein and pair properties (exploratory)
 strustagent calibration --runs runs/main --conds image text both --ref text   # how often each condition calls a pair reliable, AUROC, and a leave-one-protein-out refit threshold
 strustagent figure <UNIPROT_ACC> --out figs      # example images for one protein
+strustagent probe-eval --out runs/big_probe     # perception probe: model estimates against exact values
+python scripts/make_figures.py --config config_fs.json --runs runs/big --lite runs/big_lite --probe runs/big_probe --out figures   # report figures
 ```
 
-All intervals are bootstrap over proteins. With about 40 proteins and many comparisons, treat the stratified and secondary results as exploratory.
+All intervals are bootstrap over proteins. With 137 proteins and many uncorrected comparisons, treat the stratified and secondary results as exploratory.
 
 ## Design notes
 
@@ -101,6 +103,6 @@ All intervals are bootstrap over proteins. With about 40 proteins and many compa
 
 ## Status
 
-The full pipeline has been run on real data (AlphaFold DB, RCSB, Foldseek, ESM-2, Gemini): 122 proteins fetched, 47 with multiple domains, and 40 proteins with scoreable domain pairs (107 scored pairs, 40 misplaced). The offline tests cover ground truth, domain detection, rendering, evidence construction, the agent loop (with a scripted model), baselines, statistics, caching, structure alignment and IO, the fetch logic, the Foldseek tools (with a fake executable), and the stratify and calibration analyses.
+The full pipeline has been run on real data (AlphaFold DB, RCSB, Foldseek, ESM-2, Gemini). The reported set has 389 proteins fetched (122 in UniProt order, the rest drawn at random with seed 0), 163 with multiple domains, and 137 with scoreable domain pairs (382 scored pairs, 148 misplaced). All reported experiments were run on these 137 proteins with Gemini 3.8 Flash, and the core conditions were repeated with Gemini 3.5 Flash-Lite. The pair-search-only ablation and the encouraged tool policy were run on subsets (70 and 40 proteins). The saved analysis outputs are in `results/`. The offline tests cover ground truth, domain detection, rendering, evidence construction, the agent loop (with a scripted model), baselines, statistics, caching, structure alignment and IO, the fetch logic, the Foldseek tools (with a fake executable), the probe, and the stratify and calibration analyses.
 
-Limitations: n is small, a single model family has been run, the domain definition depends on PAE, and the OpenAI-compatible client has not been run against a live server.
+Limitations: n is modest, only one model family has been run, the domain definition depends on PAE, and the OpenAI-compatible client has not been run against a live server.

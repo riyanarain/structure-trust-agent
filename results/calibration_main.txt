@@ -1,0 +1,20 @@
+modes pooled per condition: {'image': ['notools'], 'text': ['notools'], 'both': ['notools']}
+137 proteins; pairs that are truly well placed: 61%
+condition    says reliable      95% interval    AUROC      95% interval
+image                  82%        [75%, 88%]    0.802    [0.738, 0.858]
+text                   61%        [56%, 66%]    0.779    [0.716, 0.840]
+both                   65%        [59%, 71%]    0.826    [0.763, 0.879]
+
+Difference from text (same resampled proteins)
+  image      says reliable +21% [+15%, +27%]   AUROC +0.023 [-0.030, +0.077]
+  both       says reliable +4% [+2%, +7%]   AUROC +0.047 [+0.015, +0.081]
+
+Placement balanced accuracy at the agent's own decision, and with a threshold fitted on the other proteins (leave one protein out)
+condition      own      95% interval    refit      95% interval
+image        0.676    [0.609, 0.734]    0.726    [0.669, 0.777]
+text         0.764    [0.711, 0.814]    0.759    [0.705, 0.808]
+both         0.782    [0.727, 0.831]    0.771    [0.715, 0.820]
+
+Difference from text
+  image      own -0.088 [-0.156, -0.029]   refit -0.033 [-0.076, +0.007]
+  both       own +0.018 [-0.006, +0.039]   refit +0.012 [-0.014, +0.038]

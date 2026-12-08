@@ -1,0 +1,52 @@
+image minus text; modes averaged: notools; exploratory, many strata, n is small
+
+Residue ranking (Spearman with true lDDT), image minus text, averaged over modes
+  all proteins                      n=137 image-text: -0.135 [-0.168, -0.104]
+ by length
+  high (>707)                       n=46  image-text: -0.118 [-0.166, -0.073]
+  low (<=485)                       n=47  image-text: -0.169 [-0.242, -0.102]
+  mid (485 to 707)                  n=44  image-text: -0.117 [-0.160, -0.075]
+ by mean_plddt
+  high (>86.4)                      n=46  image-text: -0.135 [-0.202, -0.074]
+  low (<=80.8)                      n=46  image-text: -0.126 [-0.172, -0.083]
+  mid (80.8 to 86.4)                n=45  image-text: -0.145 [-0.202, -0.090]
+ by frac_plddt_below_70
+  high (>0.225)                     n=46  image-text: -0.127 [-0.178, -0.079]
+  low (<=0.116)                     n=46  image-text: -0.112 [-0.163, -0.063]
+  mid (0.116 to 0.225)              n=45  image-text: -0.166 [-0.234, -0.106]
+ by mean_pae
+  high (>15.1)                      n=46  image-text: -0.136 [-0.190, -0.085]
+  low (<=11.8)                      n=46  image-text: -0.160 [-0.229, -0.098]
+  mid (11.8 to 15.1)                n=45  image-text: -0.109 [-0.157, -0.064]
+ by number of domains
+  2 domains                         n=68  image-text: -0.122 [-0.173, -0.075]
+  3 or more domains                 n=69  image-text: -0.148 [-0.191, -0.107]
+
+Residue ranking inside pLDDT bands (Spearman within band, proteins with at least 15 residues in the band)
+  pLDDT 0-50                        n=7   image-text: -0.100 [-0.319, +0.048]   (image 0.305, text 0.405)
+  pLDDT 50-70                       n=43  image-text: -0.205 [-0.325, -0.079]   (image -0.011, text 0.193)
+  pLDDT 70-90                       n=129 image-text: -0.062 [-0.110, -0.013]   (image 0.071, text 0.133)
+  pLDDT 90-100                      n=137 image-text: -0.091 [-0.131, -0.052]   (image 0.048, text 0.140)
+
+Domain placement, share of pairs judged correctly, image minus text, averaged over modes
+  all pairs                         proteins=137 image-text: -0.037 [-0.099, +0.030]
+  misplaced pairs (recall)          proteins=56  image-text: -0.318 [-0.441, -0.216]
+  well placed pairs (specificity)   proteins=118 image-text: +0.141 [+0.072, +0.207]
+ by between-domain PAE (mean of both directions, angstroms)
+  low (<=6.5)                       proteins=95  image-text: -0.008 [-0.025, +0.000]
+  mid (6.5 to 10.6)                 proteins=76  image-text: +0.063 [-0.023, +0.154]
+  high (>10.6)                      proteins=55  image-text: -0.165 [-0.331, -0.007]
+
+Proteins where image helps most (Spearman image-text) and least
+  acc          diff   len  pLDDT  dom  misplaced
+  Q8N0Z6     +0.221   440   93.3    2       0/1
+  Q00059     +0.202   246   85.4    2       0/1
+  O95340     +0.181   614   92.2    3       0/1
+  Q12797     +0.169   758   71.8    2       0/1
+  Q03518     +0.163   748   78.5    4       2/3
+  ...
+  P13073     -1.001   169   88.6    2       0/1
+  O94906     -0.737   941   79.5    6      11/15
+  P00558     -0.663   417   96.4    2       1/1
+  A1XBS5     -0.625   289   85.1    2       0/1
+  Q29983     -0.613   383   81.7    2       1/1

@@ -1,0 +1,3 @@
+pae_pair      items=368  proteins=137 Spearman +0.836 [+0.783, +0.877]  MAE 2.2 (guessing the mean: 5.7)  bias -0.4  truth range 5 to 30  unanswered 0  failed 0
+plddt_frac    items=137  proteins=137 Spearman +0.946 [+0.917, +0.962]  MAE 3.2 (guessing the mean: 8.6)  bias +1.1  truth range 0 to 48  unanswered 0  failed 0
+plddt_domain  items=403  proteins=137 Spearman +0.975 [+0.964, +0.980]  MAE 0.7 (guessing the mean: 2.7)  bias -0.5  truth range 81 to 98  unanswered 0  failed 0
