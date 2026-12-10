@@ -1,0 +1,1 @@
+{"foldseek_db": "data/fsdb/pdb", "tool_policy": "encouraged", "tools": ["foldseek_support", "foldseek_pair_support", "esm2_plausibility"]}

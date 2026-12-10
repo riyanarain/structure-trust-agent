@@ -1,0 +1,24 @@
+TASK
+You are judging how far a predicted protein structure (from AlphaFold) can be trusted, without access to the true structure.
+Two things are asked:
+1. segments: for residue ranges covering the whole protein, a trust score from 0 to 1, where 1 means the local structure is
+   expected to match the experimental structure closely and 0 means it is expected to be wrong. Split the protein wherever
+   the evidence changes (domains, linkers, loops, termini) and use segments of at most about 50 residues. Do not give one
+   score for the whole protein; the scores should differ between regions that look more and less reliable.
+2. domain_pairs: for each listed domain pair, whether the relative placement of the two domains is reliable.
+   A domain can be well folded and still be placed wrongly relative to another domain.
+Final answer format (one JSON object, no other text):
+{"action": "final",
+ "segments": [{"start": 1, "end": 85, "trust": 0.92}, ...],
+ "domain_pairs": [{"a": "D1", "b": "D2", "placement_reliable": true, "confidence": 0.8}, ...],
+ "notes": "one or two sentences on the main evidence"}
+
+TOOL PROTOCOL
+You may call tools before answering. To call one, reply with exactly one JSON object:
+{"action": "call_tool", "tool": "<name>", "args": {...}}
+You will get the result in the next message. Call at most one tool per turn. Stop and give the final answer once you have enough evidence.
+
+ENCOURAGE
+The tools give evidence that the images or tables you were given do not contain. Before your final answer, use at least one tool
+to check the judgment you are least sure of: a domain pair whose placement is unclear, or a region with low or mixed confidence.
+Then give the final answer.
